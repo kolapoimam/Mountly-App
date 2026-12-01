@@ -16,10 +16,10 @@ DIST_DIR="$ROOT_DIR/dist"
 # — never invents or fakes a certificate.
 SIGN_IDENTITY="${TM_SIGN_IDENTITY:-}"
 if [[ -z "$SIGN_IDENTITY" ]]; then
-    SIGN_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | grep "Developer ID Application" | head -1 | sed -E 's/.*"(.*)"/\1/' || true)"
+    SIGN_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | grep -E '^ *[0-9]+\) ' | grep "Developer ID Application" | head -1 | sed -E 's/.*"(.*)"/\1/' || true)"
 fi
 if [[ -z "$SIGN_IDENTITY" ]]; then
-    SIGN_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | head -1 | sed -E 's/.*"(.*)"/\1/' || true)"
+    SIGN_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | grep -E '^ *[0-9]+\) ' | head -1 | sed -E 's/.*"(.*)"/\1/' || true)"
 fi
 
 echo "==> Building release app bundle"
