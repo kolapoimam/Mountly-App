@@ -1,0 +1,106 @@
+name: Build DMG
+
+# Builds Mountly-<version>.dmg on a macOS runner whenever the app changes,
+# and attaches it to a GitHub release when a v* tag is pushed.
+# Signs with Developer ID and notarizes only when the signing secrets exist
+# (see app/docs/RELEASE.md); otherwise the DMG is ad-hoc signed.
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+    paths:
+      - 'app/**'
+      - '.github/workflows/release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  dmg:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: version
+        run: echo "version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Resources/Info.plist)" >> "$GITHUB_OUTPUT"
+
+      - name: Generate app icon
+        run: |
+          mkdir -p build/AppIcon.iconset
+          swift Scripts/generate_icon.swift build/AppIcon-1024.png
+          for s in 16 32 128 256 512; do
+            sips -z $s $s build/AppIcon-1024.png --out build/AppIcon.iconset/icon_${s}x${s}.png >/dev/null
+            d=$((s * 2))
+            sips -z $d $d build/AppIcon-1024.png --out build/AppIcon.iconset/icon_${s}x${s}@2x.png >/dev/null
+          done
+          iconutil -c icns build/AppIcon.iconset -o build/AppIcon.icns
+
+      - name: Import Developer ID certificate
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        if: env.MACOS_CERT_P12 != ''
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+          echo "$MACOS_CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -P "$MACOS_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/cert.p12"
+
+      - name: Build, sign and package
+        run: ./Scripts/package.sh
+
+      - name: Check the app launches from outside the build folder
+        run: |
+          # The 1.0.0 crash only showed up away from .build, so hide it first.
+          mv .build .build-hidden
+          APP="$RUNNER_TEMP/Mountly.app"
+          ditto build/Mountly.app "$APP"
+          "$APP/Contents/MacOS/Mountly" & PID=$!
+          sleep 10
+          if ! kill -0 $PID 2>/dev/null; then
+            wait $PID; echo "::error::Mountly exited at launch (status $?)"; exit 1
+          fi
+          kill $PID || true
+          mv .build-hidden .build
+
+      - name: Notarize
+        env:
+          NOTARY_APPLE_ID: ${{ secrets.NOTARY_APPLE_ID }}
+          NOTARY_TEAM_ID: ${{ secrets.NOTARY_TEAM_ID }}
+          NOTARY_PASSWORD: ${{ secrets.NOTARY_PASSWORD }}
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+        if: env.MACOS_CERT_P12 != '' && env.NOTARY_APPLE_ID != ''
+        run: |
+          xcrun notarytool store-credentials MountlyCI \
+            --apple-id "$NOTARY_APPLE_ID" --team-id "$NOTARY_TEAM_ID" --password "$NOTARY_PASSWORD"
+          TM_NOTARY_PROFILE=MountlyCI ./Scripts/notarize.sh dist/Mountly.dmg
+
+      - name: Name the DMG
+        run: mv dist/Mountly.dmg "dist/Mountly-${{ steps.version.outputs.version }}.dmg"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mountly-${{ steps.version.outputs.version }}
+          path: app/dist/Mountly-${{ steps.version.outputs.version }}.dmg
+          if-no-files-found: error
+
+      - name: Attach to GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" --title "Mountly $GITHUB_REF_NAME" --notes "See CHANGELOG.md."
+          gh release upload "$GITHUB_REF_NAME" "dist/Mountly-${{ steps.version.outputs.version }}.dmg" --clobber

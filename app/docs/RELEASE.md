@@ -68,10 +68,23 @@ Mountly.app/
 │   ├── Info.plist
 │   ├── MacOS/Mountly
 │   ├── Resources/AppIcon.icns
+│   ├── Resources/Mountly_Mountly.bundle   (bundled fonts)
 │   └── Library/LaunchDaemons/
 │       ├── com.mountly.app.helper
 │       └── com.mountly.app.helper.plist
 ```
+
+## Building the DMG on GitHub Actions
+
+`.github/workflows/release.yml` runs `package.sh` on a macOS runner and
+uploads `Mountly-<version>.dmg` as a workflow artifact whenever `app/`
+changes. Pushing a `v*` tag also attaches the DMG to a GitHub release.
+
+Without signing secrets the DMG is ad-hoc signed and not notarized. To get a
+Developer ID signed, notarized DMG from CI, add these repository secrets:
+`MACOS_CERT_P12` (base64 of the exported Developer ID Application .p12),
+`MACOS_CERT_PASSWORD`, `NOTARY_APPLE_ID`, `NOTARY_TEAM_ID` and
+`NOTARY_PASSWORD` (an app-specific password).
 
 ## Notarization
 

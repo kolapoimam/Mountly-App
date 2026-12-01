@@ -86,7 +86,7 @@ export function DownloadModal({ isOpen, onClose }: DownloadModalProps) {
             className="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-md shadow-blue-900/20 hover:shadow-blue-800/30 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 active:scale-[0.99]"
           >
             <Download className="h-4 w-4" />
-            <span>Download Mountly-1.0.0.dmg</span>
+            <span>Download Mountly-1.0.1.dmg</span>
           </button>
 
           {downloadStarted && (
@@ -130,7 +130,7 @@ export function DownloadModal({ isOpen, onClose }: DownloadModalProps) {
           <div className="pt-2 text-[11px] text-stone-500 dark:text-stone-400 border-t border-stone-200 dark:border-stone-800/80">
             <p className="font-semibold text-stone-800 dark:text-stone-300 mb-1">Installation instructions:</p>
             <ol className="list-decimal list-inside space-y-0.5 text-stone-600 dark:text-stone-400 pl-1">
-              <li>Open the downloaded <code className="text-stone-800 dark:text-stone-300 font-mono">Mountly-1.0.0.dmg</code>.</li>
+              <li>Open the downloaded <code className="text-stone-800 dark:text-stone-300 font-mono">Mountly-1.0.1.dmg</code>.</li>
               <li>Drag Mountly into your Applications folder.</li>
               <li>Launch Mountly and connect your drive.</li>
             </ol>

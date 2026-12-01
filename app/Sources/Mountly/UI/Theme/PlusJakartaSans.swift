@@ -11,12 +11,33 @@ enum FontRegistrar {
     static func registerBundledFontsIfNeeded() {
         guard !didRegister else { return }
         didRegister = true
-        guard let resourceURL = Bundle.module.resourceURL else { return }
-        guard let enumerator = FileManager.default.enumerator(at: resourceURL, includingPropertiesForKeys: nil) else { return }
+        guard let resourceURL = fontResourcesURL(),
+              let enumerator = FileManager.default.enumerator(at: resourceURL, includingPropertiesForKeys: nil)
+        else { return } // Fonts missing: SwiftUI falls back to the system font.
         for case let url as URL in enumerator where url.pathExtension.lowercased() == "ttf" {
             var errorRef: Unmanaged<CFError>?
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, &errorRef)
         }
+    }
+
+    /// Finds SwiftPM's `Mountly_Mountly.bundle` without using `Bundle.module`.
+    ///
+    /// The generated `Bundle.module` accessor only looks at the `.app` root
+    /// (`Bundle.main.bundleURL`) and at the absolute `.build` path of the
+    /// machine that compiled it, and calls `fatalError` otherwise. A signed
+    /// app must keep the bundle in `Contents/Resources`, so on any Mac other
+    /// than the build machine `Bundle.module` crashed Mountly at launch.
+    private static func fontResourcesURL() -> URL? {
+        let bundleName = "Mountly_Mountly.bundle"
+        let candidates: [URL?] = [
+            Bundle.main.resourceURL?.appendingPathComponent(bundleName), // packaged Mountly.app
+            Bundle.main.bundleURL.appendingPathComponent(bundleName),    // `swift run` / .build
+            Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent(bundleName),
+        ]
+        for case let url? in candidates where FileManager.default.fileExists(atPath: url.path) {
+            return Bundle(url: url)?.resourceURL ?? url
+        }
+        return nil
     }
 }
 

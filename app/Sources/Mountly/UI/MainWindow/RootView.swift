@@ -110,5 +110,5 @@ struct RootView: View {
 }
 
 enum AppVersion {
-    static let marketingVersion = "1.0.0"
+    static let marketingVersion = "1.0.1"
 }

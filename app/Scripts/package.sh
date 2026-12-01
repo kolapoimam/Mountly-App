@@ -16,10 +16,10 @@ DIST_DIR="$ROOT_DIR/dist"
 # — never invents or fakes a certificate.
 SIGN_IDENTITY="${TM_SIGN_IDENTITY:-}"
 if [[ -z "$SIGN_IDENTITY" ]]; then
-    SIGN_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | grep "Developer ID Application" | head -1 | sed -E 's/.*"(.*)"/\1/' || true)"
+    SIGN_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | grep -E '^ *[0-9]+\) ' | grep "Developer ID Application" | head -1 | sed -E 's/.*"(.*)"/\1/' || true)"
 fi
 if [[ -z "$SIGN_IDENTITY" ]]; then
-    SIGN_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | head -1 | sed -E 's/.*"(.*)"/\1/' || true)"
+    SIGN_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | grep -E '^ *[0-9]+\) ' | head -1 | sed -E 's/.*"(.*)"/\1/' || true)"
 fi
 
 echo "==> Building release app bundle"
@@ -46,7 +46,18 @@ if [[ -n "$SIGN_IDENTITY" ]]; then
         echo "note: signature verification reported an issue — expected when signed with a non-Developer-ID identity or without notarization; see docs/RELEASE.md" >&2
     }
 else
-    echo "note: no codesigning identity found — producing an UNSIGNED build for local testing only. See docs/RELEASE.md for how to sign with a Developer ID Application certificate." >&2
+    # Ad-hoc signature: seals the whole bundle (resources included) so Apple
+    # Silicon will run it, but Gatekeeper still treats it as unidentified.
+    echo "note: no codesigning identity found — ad-hoc signing for testing only. See docs/RELEASE.md for how to sign with a Developer ID Application certificate." >&2
+    codesign --force --sign - \
+        --entitlements "$ROOT_DIR/Resources/MountlyHelperTool.entitlements" \
+        --identifier "com.mountly.app.helper" \
+        "$BUILD_APP/Contents/Library/LaunchDaemons/com.mountly.app.helper"
+    codesign --force --sign - \
+        --entitlements "$ROOT_DIR/Resources/Mountly.entitlements" \
+        --identifier "com.mountly.app" \
+        "$BUILD_APP"
+    codesign --verify --deep --strict --verbose=2 "$BUILD_APP"
 fi
 
 echo "==> Validating app bundle structure"
