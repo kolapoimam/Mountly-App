@@ -10,7 +10,7 @@ import MountlyCore
 /// `ProcessRunner` only ever takes fixed argument arrays.
 
 enum HelperVersion {
-    static let current = "1.0.0"
+    static let current = "1.0.1"
 }
 
 /// Verifies the connecting process is code-signed with the same Team ID as

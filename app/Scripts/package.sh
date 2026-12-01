@@ -46,7 +46,18 @@ if [[ -n "$SIGN_IDENTITY" ]]; then
         echo "note: signature verification reported an issue — expected when signed with a non-Developer-ID identity or without notarization; see docs/RELEASE.md" >&2
     }
 else
-    echo "note: no codesigning identity found — producing an UNSIGNED build for local testing only. See docs/RELEASE.md for how to sign with a Developer ID Application certificate." >&2
+    # Ad-hoc signature: seals the whole bundle (resources included) so Apple
+    # Silicon will run it, but Gatekeeper still treats it as unidentified.
+    echo "note: no codesigning identity found — ad-hoc signing for testing only. See docs/RELEASE.md for how to sign with a Developer ID Application certificate." >&2
+    codesign --force --sign - \
+        --entitlements "$ROOT_DIR/Resources/MountlyHelperTool.entitlements" \
+        --identifier "com.mountly.app.helper" \
+        "$BUILD_APP/Contents/Library/LaunchDaemons/com.mountly.app.helper"
+    codesign --force --sign - \
+        --entitlements "$ROOT_DIR/Resources/Mountly.entitlements" \
+        --identifier "com.mountly.app" \
+        "$BUILD_APP"
+    codesign --verify --deep --strict --verbose=2 "$BUILD_APP"
 fi
 
 echo "==> Validating app bundle structure"

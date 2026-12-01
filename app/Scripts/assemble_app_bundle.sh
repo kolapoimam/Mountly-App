@@ -35,11 +35,19 @@ else
     echo "warning: build/AppIcon.icns not found — app will have no custom icon" >&2
 fi
 
-# SPM's resource bundle for the app target (currently just the (empty)
-# Assets.xcassets placeholder) — copy through if SwiftPM produced one.
+# SPM's resource bundle for the app target (the bundled Plus Jakarta Sans
+# fonts). It must live in Contents/Resources: anything at the .app root breaks
+# code signing. FontRegistrar looks it up there itself, because SwiftPM's
+# Bundle.module only checks the .app root and the build machine's .build path.
 RESOURCE_BUNDLE="$BUILD_DIR/Mountly_Mountly.bundle"
-if [[ -d "$RESOURCE_BUNDLE" ]]; then
-    cp -R "$RESOURCE_BUNDLE" "$OUT_APP/Contents/Resources/"
+if [[ ! -d "$RESOURCE_BUNDLE" ]]; then
+    echo "error: $RESOURCE_BUNDLE not found — run 'swift build -c release' first" >&2
+    exit 1
+fi
+cp -R "$RESOURCE_BUNDLE" "$OUT_APP/Contents/Resources/"
+if ! find "$OUT_APP/Contents/Resources/Mountly_Mountly.bundle" -name '*.ttf' | grep -q .; then
+    echo "error: no .ttf fonts inside the copied Mountly_Mountly.bundle" >&2
+    exit 1
 fi
 
 # Privileged helper, embedded per SMAppService.daemon requirements: the
